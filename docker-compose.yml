@@ -1,0 +1,80 @@
+version: '3.8'
+
+services:
+  # MongoDB Database
+  mongodb:
+    image: mongo:6.0
+    container_name: dna_mongodb
+    ports:
+      - "27017:27017"
+    volumes:
+      - mongodb_data:/data/db
+    networks:
+      - dna_network
+
+  # Neo4j Graph Database (Optional but supported)
+  neo4j:
+    image: neo4j:5.12-community
+    container_name: dna_neo4j
+    ports:
+      - "7474:7474" # HTTP Browser
+      - "7687:7687" # Bolt Protocol
+    environment:
+      - NEO4J_AUTH=neo4j/password123
+    volumes:
+      - neo4j_data:/data
+    networks:
+      - dna_network
+
+  # Python Machine Learning Microservice
+  ai_service:
+    build:
+      context: ./ai
+      dockerfile: Dockerfile
+    container_name: dna_ai_service
+    ports:
+      - "8000:8000"
+    networks:
+      - dna_network
+    environment:
+      - PORT=8000
+
+  # Node.js Express Backend API Gateway
+  backend:
+    build:
+      context: ./backend
+      dockerfile: Dockerfile
+    container_name: dna_backend
+    ports:
+      - "5000:5000"
+    environment:
+      - MONGO_URI=mongodb://mongodb:27017/ai_knowledge_dna
+      - AI_SERVICE_URL=http://ai_service:8000
+      - JWT_SECRET=ai_knowledge_dna_secret_key_2026
+      - PORT=5000
+    depends_on:
+      - mongodb
+      - ai_service
+    networks:
+      - dna_network
+
+  # React Frontend (Vite)
+  frontend:
+    build:
+      context: ./frontend
+      dockerfile: Dockerfile
+    container_name: dna_frontend
+    ports:
+      - "3000:3000"
+    depends_on:
+      - backend
+    networks:
+      - dna_network
+
+networks:
+  dna_network:
+    driver: bridge
+
+volumes:
+  mongodb_data:
+  neo4j_data:
